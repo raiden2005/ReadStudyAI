@@ -4,6 +4,14 @@
 
 ## 核心功能
 
+### 多种输入方式
+
+系统提供三种输入方式，满足不同场景需求：
+
+1. **文字输入** - 直接打字输入回答
+2. **语音识别** - 使用 Web Speech API 进行实时语音转文字（Chrome/Edge 最佳支持）
+3. **录音** - 录制音频，可选使用 OpenAI Whisper API 进行语音转文字
+
 ### 四阶递进训练流程
 
 1. **一阶 - 收集具象细节**
@@ -42,6 +50,18 @@ npm install
 npx prisma db push
 npx prisma db seed
 ```
+
+### 配置语音识别（可选）
+
+如需使用 OpenAI Whisper 进行语音转文字：
+
+1. 复制 `.env.example` 为 `.env`
+2. 获取 OpenAI API key：https://platform.openai.com/account/api-keys
+3. 在 `.env` 中填入你的 API key：
+   ```env
+   OPENAI_API_KEY="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ```
+4. 在 `src/app/api/speech-to-text/route.ts` 中取消注释 OpenAI API 调用代码
 
 ### 启动开发服务器
 
