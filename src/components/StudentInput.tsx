@@ -1,18 +1,16 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTrainingStore } from '@/store/trainingStore'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Send, RotateCcw, Mic, MicOff, AlertCircle, X, Type } from 'lucide-react'
+import { Send, RotateCcw } from 'lucide-react'
 import { VoiceRecorder } from './VoiceRecorder'
-
-type InputMode = 'text' | 'voice'
 
 export function StudentInput({ onSubmit }: { onSubmit: () => void }) {
   const { currentStage, responses, setResponse, nextStage, readingMaterial } = useTrainingStore()
   const [value, setValue] = useState('')
-  const [inputMode, setInputMode] = useState<InputMode>('text')
+  const [isVoiceMode, setIsVoiceMode] = useState(false)
 
   useEffect(() => {
     const savedResponse = responses[currentStage]
@@ -22,6 +20,10 @@ export function StudentInput({ onSubmit }: { onSubmit: () => void }) {
       setValue('')
     }
   }, [currentStage, responses])
+
+  const handleVoiceText = useCallback((text: string) => {
+    setValue(prev => prev + text)
+  }, [])
 
   const handleSubmit = () => {
     if (!value.trim()) return
@@ -50,31 +52,42 @@ export function StudentInput({ onSubmit }: { onSubmit: () => void }) {
   return (
     <Card>
       <CardContent className="space-y-4">
-        {/* Mode selector - simplified */}
         <div className="flex gap-2 p-1 bg-gray-100 rounded-lg">
           <Button
-            variant={inputMode === 'text' ? 'default' : 'ghost'}
+            variant={!isVoiceMode ? 'default' : 'ghost'}
             size="sm"
             className="flex-1"
-            onClick={() => setInputMode('text')}
+            onClick={() => setIsVoiceMode(false)}
           >
-            <Type className="w-4 h-4 mr-2" />
             文字输入
           </Button>
           <Button
-            variant={inputMode === 'voice' ? 'default' : 'ghost'}
+            variant={isVoiceMode ? 'default' : 'ghost'}
             size="sm"
             className="flex-1"
-            onClick={() => setInputMode('voice')}
+            onClick={() => setIsVoiceMode(true)}
           >
-            <Mic className="w-4 h-4 mr-2" />
             语音输入
           </Button>
         </div>
 
-        {/* Text input */}
-        {inputMode === 'text' && (
-          <div className="relative">
+        {isVoiceMode ? (
+          <div className="space-y-4">
+            <VoiceRecorder onText={handleVoiceText} />
+            <div className="border-t pt-4">
+              <textarea
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder="录音转写后可在此编辑..."
+                className="w-full h-32 p-4 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg"
+              />
+            </div>
+            <div className="text-sm text-gray-500 bg-blue-50 p-3 rounded-lg">
+              💡 提示：录音完成后点击"转写文字"，语音内容会自动填入输入框
+            </div>
+          </div>
+        ) : (
+          <div>
             <textarea
               value={value}
               onChange={(e) => setValue(e.target.value)}
@@ -83,26 +96,7 @@ export function StudentInput({ onSubmit }: { onSubmit: () => void }) {
             />
           </div>
         )}
-
-        {/* Voice input - simplified, more like modern messaging apps */}
-        {inputMode === 'voice' && (
-          <div className="space-y-4">
-            <VoiceRecorder onTranscript={(text) => setValue(prev => prev + text)} />
-            <div className="border-t pt-4">
-              <textarea
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                placeholder="你可以在这里编辑语音转写的内容..."
-                className="w-full h-32 p-4 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg"
-              />
-            </div>
-            <div className="text-sm text-gray-500 bg-blue-50 p-3 rounded-lg">
-              💡 提示：点击红色话筒开始录音，再次点击停止。录音完成后可以手动编辑文字内容。
-            </div>
-          </div>
-        )}
         
-        {/* Submit buttons */}
         <div className="flex items-center justify-between pt-2">
           <span className="text-sm text-gray-400">
             {value.length} 字

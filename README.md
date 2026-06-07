@@ -4,13 +4,16 @@
 
 ## 核心功能
 
-### 多种输入方式
+### 两种输入方式
 
-系统提供三种输入方式，满足不同场景需求：
+系统提供两种输入方式，满足不同场景需求：
 
-1. **文字输入** - 直接打字输入回答
-2. **语音识别** - 使用 Web Speech API 进行实时语音转文字（Chrome/Edge 最佳支持）
-3. **录音** - 录制音频，可选使用 OpenAI Whisper API 进行语音转文字
+1. **文字输入** - 直接打字输入回答，简单可靠
+2. **语音输入** - 录音后转文字，方便快捷
+   - 点击红色话筒开始录音
+   - 完成后点击"转写文字"
+   - 支持讯飞语音API（推荐中文）或OpenAI Whisper API
+   - 转写后还可以手动编辑文字
 
 ### 四阶递进训练流程
 
@@ -53,15 +56,33 @@ npx prisma db seed
 
 ### 配置语音识别（可选）
 
-如需使用 OpenAI Whisper 进行语音转文字：
+如需使用语音转文字功能，有两种选择：
 
-1. 复制 `.env.example` 为 `.env`
-2. 获取 OpenAI API key：https://platform.openai.com/account/api-keys
-3. 在 `.env` 中填入你的 API key：
+#### 选择1：讯飞语音API（推荐，中文识别好，国内访问快）
+
+1. 注册讯飞账号并创建应用：https://www.xfyun.cn/
+2. 获取语音听写服务的 APP_ID、API_KEY、API_SECRET
+3. 复制 `.env.example` 为 `.env`
+4. 在 `.env` 中填入配置：
+   ```env
+   XUNFEI_APP_ID="你的APP_ID"
+   XUNFEI_API_KEY="你的API_KEY"
+   XUNFEI_API_SECRET="你的API_SECRET"
+   ```
+
+#### 选择2：OpenAI Whisper API（英文好，需国际网络）
+
+1. 获取 OpenAI API key：https://platform.openai.com/account/api-keys
+2. 在 `.env` 中填入：
    ```env
    OPENAI_API_KEY="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
    ```
-4. 在 `src/app/api/speech-to-text/route.ts` 中取消注释 OpenAI API 调用代码
+
+### 注意事项
+
+- 即使不配置语音识别API，系统也完全可用，只需使用文字输入功能
+- 语音输入功能支持录音、播放、删除，即使不转写也可以记录思路
+- 录音在浏览器本地处理，不会上传到任何服务器（除非点击转写）
 
 ### 启动开发服务器
 
