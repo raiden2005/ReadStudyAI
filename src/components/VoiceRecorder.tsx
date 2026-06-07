@@ -25,12 +25,20 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
   const streamRef = useRef<MediaStream | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
 
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
           sampleRate: 16000,
-          channelCount: 1
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true
         }
       })
       
@@ -42,8 +50,11 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
       source.connect(analyser)
       analyserRef.current = analyser
 
-      const mediaRecorder = new MediaRecorder(stream)
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm;codecs=opus'
+      })
       mediaRecorderRef.current = mediaRecorder
+      audioChunksRef.current = []
       
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
@@ -76,13 +87,14 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
       }, 100)
     } catch (err) {
       console.error('Failed to start recording:', err)
-      alert('无法访问麦克风，请检查浏览器权限设置')
+      alert('无法访问麦克风，请在浏览器设置中允许麦克风访问权限。')
     }
   }
 
   const stopRecording = () => {
     if (timerRef.current) {
       clearInterval(timerRef.current)
+      timerRef.current = null
     }
     
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -91,10 +103,19 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
     
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop())
+      streamRef.current = null
     }
     
     setIsRecording(false)
     setVolume(0)
+  }
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording()
+    } else {
+      startRecording()
+    }
   }
 
   const transcribeAudio = async () => {
@@ -114,15 +135,15 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
       
       if (data.text && onTranscript) {
         onTranscript(data.text)
-        setTranscriptResult('识别成功！文字已填入输入框。')
+        setTranscriptResult('✅ 语音转写成功！')
       } else if (data.note) {
         setTranscriptResult(data.note)
       } else if (data.error) {
-        setTranscriptResult(`错误：${data.error}`)
+        setTranscriptResult(`❌ 转写失败: ${data.error}`)
       }
     } catch (err) {
       console.error('Transcription error:', err)
-      setTranscriptResult('转写失败，请重试')
+      setTranscriptResult('❌ 转写失败，请重试')
     } finally {
       setIsTranscribing(false)
     }
@@ -167,49 +188,48 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
     }
   }, [])
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-  }
-
   return (
     <div className="space-y-4">
-      {!audioUrl ? (
-        <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+      {/* Recording state */}
+      {isRecording ? (
+        <div className="flex flex-col items-center gap-4 p-6 bg-gradient-to-br from-red-50 to-pink-50 rounded-xl border border-red-100">
+          <div className="text-center">
+            <div className="text-2xl font-mono text-red-600 mb-2">{formatTime(recordingTime)}</div>
+            <div className="text-sm text-gray-500">正在录音中...</div>
+          </div>
+          
+          {/* Visual volume waves */}
+          <div className="flex items-end gap-1 h-12">
+            {[...Array(5)].map((_, i) => (
+              <div
+                key={i}
+                className="w-2 bg-red-500 rounded-full transition-all"
+                style={{
+                  height: `${12 + Math.max(0, volume * 36 + (Math.sin(Date.now() / 100 + i) * 6))}px`,
+                  animationDelay: `${i * 0.1}s`
+                }}
+              />
+            ))}
+          </div>
+          
+          {/* Big stop button */}
           <Button
-            variant={isRecording ? "destructive" : "default"}
+            variant="destructive"
             size="icon"
-            onClick={isRecording ? stopRecording : startRecording}
-            className="w-16 h-16"
+            onClick={toggleRecording}
+            className="w-20 h-20 rounded-full shadow-lg hover:scale-105 transition-transform"
           >
-            {isRecording ? <Square className="w-8 h-8" /> : <Mic className="w-8 h-8" />}
+            <Square className="w-10 h-10" />
           </Button>
           
-          <div className="flex-1 space-y-2">
-            <div className="text-2xl font-mono text-gray-700">
-              {formatTime(recordingTime)}
-            </div>
-            {isRecording && (
-              <div className="flex items-center gap-1">
-                {[...Array(5)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="w-2 bg-primary-500 rounded-full transition-all"
-                    style={{
-                      height: `${10 + volume * 30}px`,
-                      animationDelay: `${i * 0.1}s`
-                    }}
-                  />
-                ))}
-                <span className="ml-2 text-sm text-gray-500">正在录音...</span>
-              </div>
-            )}
-          </div>
+          <div className="text-xs text-gray-400">点击停止录音</div>
         </div>
-      ) : (
+      ) : null}
+
+      {/* Recorded state */}
+      {!isRecording && audioUrl ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-4 p-4 bg-green-50 rounded-lg border border-green-200">
+          <div className="flex items-center gap-4 p-4 bg-green-50 rounded-xl border border-green-100">
             <div className="flex items-center gap-2 text-green-600">
               <CheckCircle2 className="w-6 h-6" />
               <span className="font-medium">录音完成</span>
@@ -238,6 +258,7 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
             </div>
           </div>
           
+          {/* Action buttons */}
           <div className="flex gap-2">
             <Button
               onClick={transcribeAudio}
@@ -247,7 +268,7 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
               {isTranscribing ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  识别中...
+                  转写中...
                 </>
               ) : (
                 <>
@@ -256,13 +277,20 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
                 </>
               )}
             </Button>
+            <Button
+              variant="outline"
+              onClick={deleteAudio}
+            >
+              <Mic className="w-4 h-4 mr-2" />
+              重新录制
+            </Button>
           </div>
           
           {transcriptResult && (
             <div className={`p-4 rounded-lg text-sm ${
               transcriptResult.includes('成功') 
                 ? 'bg-green-50 text-green-700' 
-                : transcriptResult.includes('错误') 
+                : transcriptResult.includes('失败') 
                   ? 'bg-red-50 text-red-700'
                   : 'bg-blue-50 text-blue-700'
             }`}>
@@ -270,11 +298,26 @@ export function VoiceRecorder({ onTranscript }: VoiceRecorderProps) {
             </div>
           )}
         </div>
+      ) : null}
+
+      {/* Idle state - ready to record */}
+      {!isRecording && !audioUrl ? (
+        <div className="flex flex-col items-center gap-4 p-6 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="text-center">
+            <div className="text-gray-500 mb-4">点击下方按钮开始录音</div>
+          </div>
+          
+          {/* Big record button */}
+          <Button
+            variant="default"
+            size="icon"
+            onClick={toggleRecording}
+            className="w-20 h-20 rounded-full shadow-lg hover:scale-105 transition-transform bg-red-500 hover:bg-red-600"
+          >
+            <Mic className="w-10 h-10 text-white" />
+          </Button>
+        </div>
       )}
-      
-      <div className="text-sm text-gray-500">
-        💡 提示：录音功能可以保存您的回答。如需要自动语音转文字，请配置 OpenAI API key。
-      </div>
     </div>
   )
 }
